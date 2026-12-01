@@ -1,0 +1,14 @@
+package Modelo;
+
+public enum Evento {
+    NO_TIENE_COLOR,
+    NO_TIENE_NUMERO,
+    CARTA_JUGADA,
+    CARTA_DESCARTADA,
+    PISTA_NUMERO,
+    PISTA_COLOR,
+    PIFIA,
+    FINAL_ESPETACULAR,
+    FINAL_PRECOZ,
+    FINAL_EXPLOSIVO
+}
