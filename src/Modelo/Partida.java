@@ -104,6 +104,9 @@ public class Partida implements IObservable {
     }
 
     public int calcularPuntaje() {
+        if (pifiaActual == maximoPifia) {
+            return 0;
+        }
         int total = 0;
         for (int valor : mesa.values()) {
             total += valor;
@@ -232,11 +235,13 @@ public class Partida implements IObservable {
 
     public int getCartasRestantesEnMazo(){return mazo.cartasRestantes();}
 
-    public List<Jugador> getJugadores() { return jugadores; }
+    public ArrayList<Jugador> getJugadores() { return jugadores; }
 
     public int getMaximoPistas() {return maximoPistas; }
 
     public int getMaximoPifia() { return maximoPifia; }
+
+    public ArrayList<Carta> getDescarte() { return descarte; }
 
     @Override
     public void agregarObserver(IObserver observer) {

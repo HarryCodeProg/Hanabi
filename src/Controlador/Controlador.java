@@ -40,7 +40,7 @@ public class Controlador {
     }
 
     private boolean esSuTurno() {
-        Jugador duenio = modelo.getJugadores().get(indiceJugador);
-        return modelo.getTurnoActual() == duenio;
+        Jugador turno = modelo.getJugadores().get(indiceJugador);
+        return modelo.getTurnoActual() == turno;
     }
 }

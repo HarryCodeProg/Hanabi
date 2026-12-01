@@ -22,20 +22,20 @@ public class VistaJuego extends JFrame implements IObserver {
 
     private JLabel lblEstadoSuperior;
     private JLabel lblEvento;
-    private JPanel panelCompaneros;
+    private JPanel panelOtrosJugadores;
     private JPanel panelMesa;
     private JPanel panelManoPropia;
     private JPanel panelPistas;
     private JComboBox<String> comboDestinatarios;
-    private final List<Integer> indicesCompaneros;
+    private final List<Integer> indicesOtrosJugadores;
+    private boolean cartelFinMostrado = false;
 
     public VistaJuego(Partida modelo, Controlador controlador, int indicePropio) {
         this.modelo = modelo;
         this.controlador = controlador;
         this.indicePropio = indicePropio;
-        this.indicesCompaneros = new ArrayList<>();
+        this.indicesOtrosJugadores = new ArrayList<>();
         this.modelo.agregarObserver(this);
-
         configurarVentana();
         inicializarComponentes();
         actualizar();
@@ -71,13 +71,11 @@ public class VistaJuego extends JFrame implements IObserver {
     private JPanel crearPanelCentro() {
         JPanel panelCentro = new JPanel(new GridLayout(3, 1, 8, 8));
         panelCentro.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
-
-        panelCompaneros = new JPanel(new GridLayout(1, 0, 10, 0));
+        panelOtrosJugadores = new JPanel(new GridLayout(1, 0, 10, 0));
         panelMesa = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 10));
         panelMesa.setBorder(new TitledBorder("mesa"));
         panelManoPropia = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 10));
-
-        panelCentro.add(panelCompaneros);
+        panelCentro.add(panelOtrosJugadores);
         panelCentro.add(panelMesa);
         panelCentro.add(panelManoPropia);
         return panelCentro;
@@ -86,34 +84,31 @@ public class VistaJuego extends JFrame implements IObserver {
     private JPanel crearPanelSur() {
         panelPistas = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 10));
         panelPistas.setBorder(new TitledBorder("dar Pista (-1 ficha pista)"));
-
         comboDestinatarios = new JComboBox<>();
         List<Jugador> todos = modelo.getJugadores();
         for (int i = 0; i < todos.size(); i++) {
             if (i != indicePropio) {
-                indicesCompaneros.add(i);
+                indicesOtrosJugadores.add(i);
                 comboDestinatarios.addItem(todos.get(i).getNombre());
             }
         }
         panelPistas.add(new JLabel("Para:"));
         panelPistas.add(comboDestinatarios);
-
         for (Color c : Color.values()) {
             JButton btnColor = new JButton(c.name());
             btnColor.setBackground(mapearColorAWT(c));
             btnColor.setForeground(c == Color.AZUL || c == Color.ROJO ? java.awt.Color.WHITE : java.awt.Color.BLACK);
             btnColor.addActionListener(e -> {
-                int idxDestino = indicesCompaneros.get(comboDestinatarios.getSelectedIndex());
+                int idxDestino = indicesOtrosJugadores.get(comboDestinatarios.getSelectedIndex());
                 controlador.darPistaColor(idxDestino, c);
             });
             panelPistas.add(btnColor);
         }
-
         for (int n = 1; n <= 5; n++) {
             final int num = n;
             JButton btnNum = new JButton("N° " + num);
             btnNum.addActionListener(e -> {
-                int idxDestino = indicesCompaneros.get(comboDestinatarios.getSelectedIndex());
+                int idxDestino = indicesOtrosJugadores.get(comboDestinatarios.getSelectedIndex());
                 controlador.darPistaNumero(idxDestino, num);
             });
             panelPistas.add(btnNum);
@@ -128,30 +123,54 @@ public class VistaJuego extends JFrame implements IObserver {
         boolean termino = modelo.verificarFinDeJuego();
         boolean esMiTurno = !termino && (modelo.getTurnoActual() == yo);
 
-        dibujarPanelNorte(esMiTurno);
-        dibujarPanelCompaneros();
+        dibujarPanelNorte(esMiTurno, termino);
+        dibujarPanelOtrosJugadores();
         dibujarPanelMesa();
         dibujarPanelManoPropia(esMiTurno);
         actualizarPanelSur(esMiTurno);
 
         revalidate();
         repaint();
+
+        if (termino && !cartelFinMostrado) {
+            cartelFinMostrado = true;
+            int puntaje = modelo.calcularPuntaje();
+            String valoracion = obtenerMensajePuntaje(puntaje);
+            String motivo = traducirEvento(modelo.getEvento());
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    motivo + "\n\nPuntaje final: " + puntaje + "/25\n\"" + valoracion + "\"",
+                    "Fin de la Partida",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+        }
     }
 
-    private void dibujarPanelNorte(boolean esMiTurno) {
-        String estadoTurno = esMiTurno ? ">>> es tu turno <<<"
-                : "esperando a " + modelo.getTurnoActual().getNombre() + "...";
-
+    private void dibujarPanelNorte(boolean esMiTurno, boolean termino) {
+        int puntaje = modelo.calcularPuntaje();
+        String estadoTurno;
+        if (termino) {
+            estadoTurno = "FIN DE LA PARTIDA";
+        } else {
+            estadoTurno = esMiTurno
+                    ? ">>> es tu turno <<<"
+                    : "esperando a " + modelo.getTurnoActual().getNombre() + "...";
+        }
         lblEstadoSuperior.setText(String.format(
                 "%s  |  pistas: %d/%d  |  pifias: %d/%d  |  mazo: %d  |  puntaje: %d/25",
                 estadoTurno,
                 modelo.getPistasActuales(), modelo.getMaximoPistas(),
                 modelo.getPifiaActual(), modelo.getMaximoPifia(),
                 modelo.getCartasRestantesEnMazo(),
-                modelo.calcularPuntaje()
+                puntaje
         ));
         lblEstadoSuperior.setForeground(esMiTurno ? new java.awt.Color(0, 130, 0) : java.awt.Color.DARK_GRAY);
-        lblEvento.setText(traducirEvento(modelo.getEvento()));
+        if (termino) {
+            lblEvento.setText(traducirEvento(modelo.getEvento()) + " — " + obtenerMensajePuntaje(puntaje));
+        } else {
+            lblEvento.setText(traducirEvento(modelo.getEvento()));
+        }
     }
 
     private String traducirEvento(Evento ev) {
@@ -173,18 +192,32 @@ public class VistaJuego extends JFrame implements IObserver {
         }
     }
 
-    private void dibujarPanelCompaneros() {
-        List<Jugador> jugadores = modelo.getJugadores();
-        panelCompaneros.removeAll();
+    private String obtenerMensajePuntaje(int puntaje) {
+        if (puntaje <= 5) {
+            return "Horrible, la muchedumbre os abuchea";
+        } else if (puntaje <= 10) {
+            return "Mediocre, algunos aplausos...";
+        } else if (puntaje <= 15) {
+            return "Digno, pero nadie lo recordara";
+        } else if (puntaje <= 20) {
+            return "Excelente, acaban encantados";
+        } else if (puntaje <= 24) {
+            return "Extraordinario, quedara grabado en su memoria";
+        } else {
+            return "Legendario, el publico enmudece con lagrimas en los ojos";
+        }
+    }
 
+    private void dibujarPanelOtrosJugadores() {
+        List<Jugador> jugadores = modelo.getJugadores();
+        panelOtrosJugadores.removeAll();
         for (int i = 0; i < jugadores.size(); i++) {
             if (i == indicePropio) continue;
             Jugador comp = jugadores.get(i);
-
             JPanel subPanelComp = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 5));
             subPanelComp.setBorder(new TitledBorder("mano de " + comp.getNombre() + " (visible)"));
             for (Carta c : comp.getMano()) {
-                String pistas = (c.esColorConocido() ? "[Col]" : "") + (c.esNumeroConocido() ? "[N°]" : "");
+                String pistas = (c.esColorConocido() ? "[color]" : "") + (c.esNumeroConocido() ? "[n°]" : "");
                 subPanelComp.add(crearTarjetaCarta(
                         c.getColor().name(),
                         String.valueOf(c.getNumero()),
@@ -193,55 +226,114 @@ public class VistaJuego extends JFrame implements IObserver {
                         jugadores.size() > 2 ? 75 : 105
                 ));
             }
-            panelCompaneros.add(subPanelComp);
+            panelOtrosJugadores.add(subPanelComp);
         }
     }
 
     private void dibujarPanelMesa() {
         panelMesa.removeAll();
         for (Map.Entry<Color, Integer> entry : modelo.getMesa().entrySet()) {
-            Color col = entry.getKey();
-            int val = entry.getValue();
+            Color color = entry.getKey();
+            int numero = entry.getValue();
             panelMesa.add(crearTarjetaCarta(
-                    col.name(),
-                    val == 0 ? "-" : String.valueOf(val),
-                    mapearColorAWT(col),
-                    "tope",
+                    color.name(),
+                    numero == 0 ? "-" : String.valueOf(numero),
+                    mapearColorAWT(color),
+                    "Tope",
                     105
             ));
         }
+        panelMesa.add(Box.createHorizontalStrut(20));
+        panelMesa.add(crearTarjetaCarta(
+                "MAZO",
+                String.valueOf(modelo.getCartasRestantesEnMazo()),
+                new java.awt.Color(45, 45, 48),
+                "Restantes",
+                95
+        ));
+        int cantDescarte = modelo.getDescarte().size();
+        JButton btnDescarte = new JButton("<html><center>Descarte<br>(" + cantDescarte + ")</center></html>");
+        btnDescarte.setPreferredSize(new Dimension(95, 100));
+        btnDescarte.addActionListener(e -> mostrarDescarte());
+        panelMesa.add(btnDescarte);
+    }
+
+    private void mostrarDescarte() {
+        ArrayList<Carta> descarte = modelo.getDescarte();
+        JPanel panelLista = new JPanel();
+        panelLista.setLayout(new BoxLayout(panelLista, BoxLayout.Y_AXIS));
+        panelLista.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        if (descarte.isEmpty()) {
+            panelLista.add(new JLabel("todavia no hay cartas en el descarte"));
+        } else {
+            for (Color color : Color.values()) {
+                for (int num = 1; num <= 5; num++) {
+                    for (Carta c : descarte) {
+                        if (c.getColor() == color && c.getNumero() == num) {
+                            JLabel lbl = new JLabel("  " + c.getColor().name() + " - " + c.getNumero() + "  ");
+                            lbl.setOpaque(true);
+                            lbl.setBackground(mapearColorAWT(c.getColor()));
+                            boolean oscuro = (c.getColor() == Color.AZUL || c.getColor() == Color.ROJO);
+                            lbl.setForeground(oscuro ? java.awt.Color.WHITE : java.awt.Color.BLACK);
+                            lbl.setBorder(BorderFactory.createLineBorder(java.awt.Color.DARK_GRAY));
+                            lbl.setMaximumSize(new Dimension(180, 28));
+                            lbl.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+                            panelLista.add(lbl);
+                            panelLista.add(Box.createVerticalStrut(4));
+                        }
+                    }
+                }
+            }
+        }
+        JScrollPane scroll = new JScrollPane(panelLista);
+        scroll.setPreferredSize(new Dimension(230, 300));
+        JOptionPane.showMessageDialog(
+                this,
+                scroll,
+                "Pila de Descartes (" + descarte.size() + ")",
+                JOptionPane.PLAIN_MESSAGE
+        );
     }
 
     private void dibujarPanelManoPropia(boolean esMiTurno) {
-        Jugador yo = modelo.getJugadores().get(indicePropio);
+        Jugador jugador = modelo.getJugadores().get(indicePropio);
         panelManoPropia.removeAll();
-        panelManoPropia.setBorder(new TitledBorder("Tu Mano: " + yo.getNombre() + " (Oculta)"));
-
-        List<Carta> miMano = yo.getMano();
-        for (int i = 0; i < miMano.size(); i++) {
+        panelManoPropia.setBorder(new TitledBorder("tu Mano: " + jugador.getNombre() + " (oculta)"));
+        ArrayList<Carta> mano = jugador.getMano();
+        for (int i = 0; i < mano.size(); i++) {
             final int indiceCarta = i;
-            Carta c = miMano.get(i);
+            Carta c = mano.get(i);
+            String textoColor;
+            String textoNum;
+            java.awt.Color bg;
 
-            String textoColor = c.esColorConocido() ? c.getColor().name() : "???";
-            String textoNum = c.esNumeroConocido() ? String.valueOf(c.getNumero()) : "?";
-            java.awt.Color bg = c.esColorConocido() ? mapearColorAWT(c.getColor()) : java.awt.Color.LIGHT_GRAY;
+            if (!c.esColorConocido()) {
+                textoColor = "???";
+                bg = java.awt.Color.LIGHT_GRAY;
+            }else{
+                textoColor = c.getColor().name();
+                bg = mapearColorAWT(c.getColor());
+            }
+
+            if (!c.esNumeroConocido()) {
+                textoNum = "?";
+            } else {
+                textoNum = String.valueOf(c.getNumero());
+            }
 
             JPanel contenedorCarta = new JPanel(new BorderLayout(2, 2));
             contenedorCarta.add(crearTarjetaCarta(textoColor, textoNum, bg, "Carta #" + (i + 1), 110), BorderLayout.CENTER);
-
             JPanel botonesCarta = new JPanel(new GridLayout(1, 2, 2, 0));
             JButton btnJugar = new JButton("Jugar");
             JButton btnDescartar = new JButton("Desc.");
             btnJugar.setEnabled(esMiTurno);
             btnDescartar.setEnabled(esMiTurno);
-
             btnJugar.addActionListener(e -> controlador.jugarCarta(indiceCarta));
             btnDescartar.addActionListener(e -> controlador.descartarCarta(indiceCarta));
-
             botonesCarta.add(btnJugar);
             botonesCarta.add(btnDescartar);
             contenedorCarta.add(botonesCarta, BorderLayout.SOUTH);
-
             panelManoPropia.add(contenedorCarta);
         }
     }
@@ -261,22 +353,17 @@ public class VistaJuego extends JFrame implements IObserver {
         p.setPreferredSize(new Dimension(ancho, 100));
         p.setBackground(fondo);
         p.setBorder(BorderFactory.createLineBorder(java.awt.Color.DARK_GRAY, 2));
-
         boolean fondoOscuro = (fondo.equals(java.awt.Color.BLUE) || fondo.equals(java.awt.Color.RED));
         java.awt.Color colorTexto = fondoOscuro ? java.awt.Color.WHITE : java.awt.Color.BLACK;
-
         JLabel lblTop = new JLabel(titulo, SwingConstants.CENTER);
         lblTop.setForeground(colorTexto);
         lblTop.setFont(new Font("SansSerif", Font.BOLD, 11));
-
         JLabel lblCenter = new JLabel(numero, SwingConstants.CENTER);
         lblCenter.setForeground(colorTexto);
         lblCenter.setFont(new Font("SansSerif", Font.BOLD, 24));
-
         JLabel lblBottom = new JLabel(pie, SwingConstants.CENTER);
         lblBottom.setForeground(colorTexto);
         lblBottom.setFont(new Font("SansSerif", Font.PLAIN, 10));
-
         p.add(lblTop, BorderLayout.NORTH);
         p.add(lblCenter, BorderLayout.CENTER);
         p.add(lblBottom, BorderLayout.SOUTH);
